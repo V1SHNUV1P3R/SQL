@@ -1,3 +1,4 @@
+import { Picker } from "@react-native-picker/picker";
 import { useSQLiteContext } from "expo-sqlite";
 import { useEffect, useState } from "react";
 import {
@@ -31,6 +32,7 @@ export default function App() {
   const [name, setName] = useState<string>("");
   const [quantity, setQuantity] = useState<string>("");
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [sortOption, setSortOption] = useState("name_asc");
 
   /**
    * Database State
@@ -54,6 +56,11 @@ export default function App() {
     loadItems();
   }, []);
 
+  // ✅ Also reload when sortOption changes (so user sees changes immediately)
+  useEffect(() => {
+    loadItems();
+  }, [sortOption]);
+
   /**
    * Load Items Function
    *
@@ -69,7 +76,19 @@ export default function App() {
    */
   const loadItems = async () => {
     try {
-      const value = await fetchItems(db);
+      let value = await fetchItems(db);
+
+      // Sorting here
+      if (sortOption === "name_asc") {
+        value = value.sort((a, b) => a.name.localeCompare(b.name));
+      } else if (sortOption === "name_desc") {
+        value = value.sort((a, b) => b.name.localeCompare(a.name));
+      } else if (sortOption === "quantity_asc") {
+        value = value.sort((a, b) => a.quantity - b.quantity);
+      } else if (sortOption === "quantity_desc") {
+        value = value.sort((a, b) => b.quantity - a.quantity);
+      }
+
       setItems(value);
     } catch (err) {
       console.log("Failed to fetch items", err);
@@ -245,6 +264,25 @@ export default function App() {
         title={editingId === null ? "Save Item" : "Update Item"}
         onPress={saveOrUpdate}
       />
+
+      {/* 
+        Picker Dropdown
+        Allows the user to sort the list by name or quantity.
+      */}
+      <View style={styles.pickerContainer}>
+        <Text style={styles.sortLabel}>Sort By:</Text>
+        <Picker
+          selectedValue={sortOption}
+          style={styles.dropDown}
+          onValueChange={(itemValue) => setSortOption(itemValue)}
+        >
+          <Picker.Item label="Name (A-Z)" value="name_asc" />
+          <Picker.Item label="Name (Z-A)" value="name_desc" />
+          <Picker.Item label="Quantity (Low → High)" value="quantity_asc" />
+          <Picker.Item label="Quantity (High → Low)" value="quantity_desc" />
+        </Picker>
+      </View>
+
       <FlatList
         style={styles.list}
         data={items}
@@ -260,11 +298,11 @@ export default function App() {
           />
         )}
         renderItem={({ item }) => (
-          <ItemRow 
+          <ItemRow
             name={item.name}
             quantity={item.quantity}
             onEdit={() => startEdit(item)}
-            onDelete={() => confirmDelete(item.id)}    
+            onDelete={() => confirmDelete(item.id)}
           />
         )}
         ListEmptyComponent={
@@ -287,7 +325,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#fff",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "flex-start",
     padding: 20,
   },
   title: {
@@ -312,5 +350,22 @@ const styles = StyleSheet.create({
     padding: 10,
     borderBottomWidth: 1,
     borderBottomColor: "#ccc",
+  },
+  pickerContainer: {
+    width: "100%",
+    marginVertical: 10,
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderRadius: 6,
+    backgroundColor: "#f9f9f9",
+  },
+  sortLabel: {
+    fontSize: 16,
+    padding: 10,
+    fontWeight: "500",
+  },
+  dropDown: {
+    width: "45%",
+    height: 50,
   },
 });
